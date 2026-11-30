@@ -16,7 +16,7 @@ namespace Manis.Services;
 public sealed class LiteDbAuthenticationService : IAuthenticationService
 {
     public LiteDbAuthenticationService(
-        IDatabaseFactory factory,
+        IDatabaseFactory<IUltraLiteDatabase> factory,
         ITokenFactory tokenFactory,
         IFactory<string, IHashService<string, string>> hashServiceFactory,
         IAuthenticationValidator authenticationValidator,
@@ -47,7 +47,7 @@ public sealed class LiteDbAuthenticationService : IAuthenticationService
         return PostCore(idempotentId, request, ct).ConfigureAwait(false);
     }
 
-    private readonly IDatabaseFactory _factory;
+    private readonly IDatabaseFactory<IUltraLiteDatabase> _factory;
     private readonly ITokenFactory _tokenFactory;
     private readonly IFactory<string, IHashService<string, string>> _hashServiceFactory;
     private readonly IAuthenticationValidator _authenticationValidator;
