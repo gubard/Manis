@@ -1,4 +1,5 @@
-﻿using System.Runtime.CompilerServices;
+﻿using System.Data.Common;
+using System.Runtime.CompilerServices;
 using Gaia.Helpers;
 using Gaia.Models;
 using Gaia.Services;
@@ -6,17 +7,17 @@ using Manis.Contract.Errors;
 using Manis.Contract.Models;
 using Manis.Contract.Services;
 using Manis.Models;
-using Nestor.Db.LiteDb.Services;
+using Nestor.Db.Helpers;
 using Nestor.Db.Models;
 using Nestor.Db.Services;
 using Zeus.Models;
 
 namespace Manis.Services;
 
-public sealed class LiteDbAuthenticationService : IAuthenticationService
+public sealed class AdoDbAuthenticationService : IAuthenticationService
 {
-    public LiteDbAuthenticationService(
-        IDatabaseFactory<IUltraLiteDatabase> factory,
+    public AdoDbAuthenticationService(
+        IDatabaseFactory<DbCommand> factory,
         ITokenFactory tokenFactory,
         IFactory<string, IHashService<string, string>> hashServiceFactory,
         IAuthenticationValidator authenticationValidator,
@@ -47,7 +48,7 @@ public sealed class LiteDbAuthenticationService : IAuthenticationService
         return PostCore(idempotentId, request, ct).ConfigureAwait(false);
     }
 
-    private readonly IDatabaseFactory<IUltraLiteDatabase> _factory;
+    private readonly IDatabaseFactory<DbCommand> _factory;
     private readonly ITokenFactory _tokenFactory;
     private readonly IFactory<string, IHashService<string, string>> _hashServiceFactory;
     private readonly IAuthenticationValidator _authenticationValidator;
@@ -60,14 +61,13 @@ public sealed class LiteDbAuthenticationService : IAuthenticationService
     )
     {
         var result = new ManisPostResponse();
-        using var database = await _factory.CreateAsync(ct);
+        var database = await _factory.CreateAsync(ct);
 
         return await database.ExecuteAsync(
-            db =>
+            async command =>
             {
-                var collection = db.GetUserEntityCollection();
                 var options = _factoryOptions.Create();
-                var users = collection.FindAll().Select(x => x.ToUserEntity()).ToArray();
+                var users = await command.ReadUsersAsync(UsersExt.SelectQuery, ct).ToArrayAsync();
 
                 foreach (var createUser in request.CreateUsers)
                 {
@@ -138,26 +138,22 @@ public sealed class LiteDbAuthenticationService : IAuthenticationService
                     var id = Guid.NewGuid();
                     var salt = Guid.NewGuid().ToString();
 
-                    db.AddEntities(
-                        id.ToString(),
-                        idempotentId,
-                        options.IsUseEvents,
-                        [
-                            new()
-                            {
-                                Login = createUser.Login,
-                                Email = createUser.Email,
-                                NormalizeEmail = createUser.Email.ToUpperInvariant(),
-                                NormalizeLogin = createUser.Login.ToUpperInvariant(),
-                                PasswordSalt = salt,
-                                PasswordHash = _hashServiceFactory
-                                    .Create(NameHelper.Utf8Sha512Hex)
-                                    .ComputeHash($"{salt};{createUser.Password}"),
-                                PasswordHashMethod = NameHelper.Utf8Sha512Hex,
-                                Id = id,
-                            },
-                        ]
-                    );
+                    var newUser = new UserEntity()
+                    {
+                        Login = createUser.Login,
+                        Email = createUser.Email,
+                        NormalizeEmail = createUser.Email.ToUpperInvariant(),
+                        NormalizeLogin = createUser.Login.ToUpperInvariant(),
+                        PasswordSalt = salt,
+                        PasswordHash = _hashServiceFactory
+                            .Create(NameHelper.Utf8Sha512Hex)
+                            .ComputeHash($"{salt};{createUser.Password}"),
+                        PasswordHashMethod = NameHelper.Utf8Sha512Hex,
+                        Id = id,
+                    };
+
+                    var array = new[] { newUser };
+                    await command.ExecuteNonQueryAsync(array.CreateInsertQuery(), ct);
                 }
 
                 return result;
@@ -171,10 +167,9 @@ public sealed class LiteDbAuthenticationService : IAuthenticationService
         var database = await _factory.CreateAsync(ct);
 
         return await database.ExecuteAsync(
-            db =>
+            async command =>
             {
-                var collection = db.GetUserEntityCollection();
-                var users = collection.FindAll().Select(x => x.ToUserEntity()).ToArray();
+                var users = await command.ReadUsersAsync(UsersExt.SelectQuery, ct).ToArrayAsync();
                 var response = CreateResponse(request, users);
 
                 return response;

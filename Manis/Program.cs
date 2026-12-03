@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using System.Data.Common;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Cryptography;
 using Gaia.Helpers;
@@ -15,7 +16,9 @@ using Nestor.Db.Services;
 using Nestor.Db.Sqlite.Services;
 using Zeus.Helpers;
 
-var migration = new Dictionary<int, string>();
+const string dbFileName = "manis.sqlite";
+
+var migration = new Dictionary<int, SqlQuery>();
 
 foreach (var (key, value) in SqliteMigration.Migrations)
 {
@@ -39,17 +42,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddOpenApi();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddCors(o => o.AddAllowAllPolicy());
-builder.Services.AddTransient<IAuthenticationService, LiteDbAuthenticationService>();
-builder.Services.AddSingleton<IDatabaseFactory, ValueDatabaseFactory>();
-
-builder.Services.AddSingleton<IDatabase>(sp =>
-{
-    var storageService = sp.GetRequiredService<IStorageService>();
-    var file = storageService.GetDbDirectory().ToFile("manis.litedb");
-
-    return new Database(new(file.FullName));
-});
-
+builder.Services.AddTransient<IAuthenticationService, AdoDbAuthenticationService>();
+builder.Services.AddSingleton<IDatabaseFactory<DbCommand>, ValueDatabaseFactory<DbCommand>>();
 builder.Services.AddTransient<IAuthenticationValidator, AuthenticationValidator>();
 builder.Services.AddTransient<ITokenFactory, JwtTokenFactory>();
 builder.Services.AddTransient<IMigrator>(_ => new Migrator(migration.ToFrozenDictionary()));
@@ -58,6 +52,10 @@ builder.Services.AddTransient<SHA512>(_ => SHA512.Create());
 builder.Services.AddTransient<Sha512HashService>();
 builder.Services.AddTransient<StringToUtf8>();
 builder.Services.AddTransient<BytesToHex>();
+
+builder.Services.AddSingleton<IDatabase<DbCommand>>(sp => new AdoDatabase(
+    sp.GetRequiredService<IDbConnectionFactory>()
+));
 
 builder.Services.AddTransient<IStorageService>(sp => new StorageService(
     "Manis",
@@ -96,9 +94,9 @@ builder.Services.AddTransient<JwtTokenFactoryOptions>(sp =>
 builder.Services.AddScoped<IDbConnectionFactory>(sp =>
 {
     var storageService = sp.GetRequiredService<IStorageService>();
-    var file = storageService.GetDbDirectory().ToFile("manis.db");
+    var file = storageService.GetDbDirectory().ToFile(dbFileName);
 
-    return new SqliteDbConnectionFactory(file);
+    return new FileSqliteDbConnectionFactory(file);
 });
 
 var app = builder.Build();
