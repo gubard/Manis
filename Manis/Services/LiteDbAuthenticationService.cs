@@ -60,7 +60,7 @@ public sealed class LiteDbAuthenticationService : IAuthenticationService
     )
     {
         var result = new ManisPostResponse();
-        var database = await _factory.CreateAsync(ct);
+        using var database = await _factory.CreateAsync(ct);
 
         return await database.ExecuteAsync(
             db =>
