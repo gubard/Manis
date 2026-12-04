@@ -8,7 +8,6 @@ using Manis.Contract.Models;
 using Manis.Contract.Services;
 using Manis.Models;
 using Nestor.Db.Helpers;
-using Nestor.Db.Models;
 using Nestor.Db.Services;
 using Zeus.Models;
 
@@ -20,18 +19,16 @@ public sealed class AdoDbAuthenticationService : IAuthenticationService
         IDatabaseFactory<DbCommand> factory,
         ITokenFactory tokenFactory,
         IFactory<string, IHashService<string, string>> hashServiceFactory,
-        IAuthenticationValidator authenticationValidator,
-        IFactory<DbServiceOptions> factoryOptions
+        IAuthenticationValidator authenticationValidator
     )
     {
         _factory = factory;
         _tokenFactory = tokenFactory;
         _hashServiceFactory = hashServiceFactory;
         _authenticationValidator = authenticationValidator;
-        _factoryOptions = factoryOptions;
     }
 
-    public ConfiguredValueTaskAwaitable<ManisGetResponse> GetAsync(
+    public ConfiguredValueTaskAwaitable<Result<ManisGetResponse>> GetAsync(
         ManisGetRequest request,
         CancellationToken ct
     )
@@ -39,7 +36,7 @@ public sealed class AdoDbAuthenticationService : IAuthenticationService
         return GetCore(request, ct).ConfigureAwait(false);
     }
 
-    public ConfiguredValueTaskAwaitable<ManisPostResponse> PostAsync(
+    public ConfiguredValueTaskAwaitable<Result<ManisPostResponse>> PostAsync(
         Guid idempotentId,
         ManisPostRequest request,
         CancellationToken ct
@@ -52,9 +49,8 @@ public sealed class AdoDbAuthenticationService : IAuthenticationService
     private readonly ITokenFactory _tokenFactory;
     private readonly IFactory<string, IHashService<string, string>> _hashServiceFactory;
     private readonly IAuthenticationValidator _authenticationValidator;
-    private readonly IFactory<DbServiceOptions> _factoryOptions;
 
-    private async ValueTask<ManisPostResponse> PostCore(
+    private async ValueTask<Result<ManisPostResponse>> PostCore(
         Guid idempotentId,
         ManisPostRequest request,
         CancellationToken ct
@@ -66,7 +62,6 @@ public sealed class AdoDbAuthenticationService : IAuthenticationService
         return await database.ExecuteAsync(
             async command =>
             {
-                var options = _factoryOptions.Create();
                 var users = await command.ReadUsersAsync(UsersExt.SelectQuery, ct).ToArrayAsync();
 
                 foreach (var createUser in request.CreateUsers)
@@ -162,7 +157,10 @@ public sealed class AdoDbAuthenticationService : IAuthenticationService
         );
     }
 
-    private async ValueTask<ManisGetResponse> GetCore(ManisGetRequest request, CancellationToken ct)
+    private async ValueTask<Result<ManisGetResponse>> GetCore(
+        ManisGetRequest request,
+        CancellationToken ct
+    )
     {
         var database = await _factory.CreateAsync(ct);
 

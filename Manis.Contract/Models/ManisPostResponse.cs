@@ -3,7 +3,7 @@ using Gaia.Services;
 
 namespace Manis.Contract.Models;
 
-public sealed class ManisPostResponse : IValidationErrors
+public sealed class ManisPostResponse
 {
     public List<ValidationError> ValidationErrors { get; set; } = [];
 }

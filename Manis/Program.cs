@@ -10,7 +10,6 @@ using Manis.Helpers;
 using Manis.Models;
 using Manis.Services;
 using Nestor.Db.Helpers;
-using Nestor.Db.LiteDb.Services;
 using Nestor.Db.Models;
 using Nestor.Db.Services;
 using Nestor.Db.Sqlite.Services;
@@ -54,7 +53,8 @@ builder.Services.AddTransient<StringToUtf8>();
 builder.Services.AddTransient<BytesToHex>();
 
 builder.Services.AddSingleton<IDatabase<DbCommand>>(sp => new AdoDatabase(
-    sp.GetRequiredService<IDbConnectionFactory>()
+    sp.GetRequiredService<IDbConnectionFactory>(),
+    sp.GetRequiredService<ILogger>()
 ));
 
 builder.Services.AddTransient<IStorageService>(sp => new StorageService(
