@@ -43,8 +43,8 @@ builder.Services.AddOpenApi();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddCors(o => o.AddAllowAllPolicy());
 builder.Services.AddTransient<IAdoDatabase, AdoDatabase>();
-builder.Services.AddTransient<IAuthenticationService, AdoDbAuthenticationService>();
-builder.Services.AddSingleton<IDatabaseFactory<DbCommand>, ValueDatabaseFactory<DbCommand>>();
+builder.Services.AddScoped<IAuthenticationService, AdoDbAuthenticationService>();
+builder.Services.AddScoped<IDatabaseFactory<DbCommand>, ValueDatabaseFactory<DbCommand>>();
 builder.Services.AddTransient<IAuthenticationValidator, AuthenticationValidator>();
 builder.Services.AddTransient<ITokenFactory, JwtTokenFactory>();
 builder.Services.AddTransient<IMigrator>(_ => new Migrator(migration.ToFrozenDictionary()));
@@ -54,7 +54,7 @@ builder.Services.AddTransient<Sha512HashService>();
 builder.Services.AddTransient<StringToUtf8>();
 builder.Services.AddTransient<BytesToHex>();
 
-builder.Services.AddSingleton<IDatabase<DbCommand>>(sp => new AdoDatabase(
+builder.Services.AddScoped<IDatabase<DbCommand>>(sp => new AdoDatabase(
     sp.GetRequiredService<IDbConnectionFactory>(),
     sp.GetRequiredService<ILoggerFactory>()
 ));
@@ -118,7 +118,14 @@ app.MapPost(
             ManisGetRequest request,
             IAuthenticationService authenticationService,
             CancellationToken ct
-        ) => await authenticationService.GetAsync(request, ct)
+        ) =>
+        {
+            var get = await authenticationService.GetAsync(request, ct);
+
+            return !get.TryGet(out var value, out var error)
+                ? Results.BadRequest(error)
+                : Results.Ok(value);
+        }
     )
     .WithName(RouteHelper.GetName);
 
@@ -130,11 +137,17 @@ app.MapPost(
             IHttpContextAccessor accessor,
             CancellationToken ct
         ) =>
-            await authenticationService.PostAsync(
+        {
+            var post = await authenticationService.PostAsync(
                 accessor.HttpContext.ThrowIfNull().GetIdempotentId(),
                 request,
                 ct
-            )
+            );
+
+            return !post.TryGet(out var value, out var error)
+                ? Results.BadRequest(error)
+                : Results.Ok(value);
+        }
     )
     .WithName(RouteHelper.PostName);
 
