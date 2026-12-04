@@ -17,21 +17,22 @@ using Zeus.Helpers;
 
 const string dbFileName = "manis.sqlite";
 
+var key = 0;
 var migration = new Dictionary<int, SqlQuery>();
 
-foreach (var (key, value) in SqliteMigration.Migrations)
+foreach (var (_, value) in SqliteMigration.Migrations)
 {
-    migration.Add(key, value);
+    migration.Add(++key, value);
 }
 
-foreach (var (key, value) in ManisMigration.Migrations)
+foreach (var (_, value) in ManisMigration.Migrations)
 {
-    migration.Add(key, value);
+    migration.Add(++key, value);
 }
 
-foreach (var (key, value) in IdempotenceMigration.Migrations)
+foreach (var (_, value) in IdempotenceMigration.Migrations)
 {
-    migration.Add(key, value);
+    migration.Add(++key, value);
 }
 
 var builder = WebApplication.CreateBuilder(args);
@@ -41,6 +42,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddOpenApi();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddCors(o => o.AddAllowAllPolicy());
+builder.Services.AddTransient<IAdoDatabase, AdoDatabase>();
 builder.Services.AddTransient<IAuthenticationService, AdoDbAuthenticationService>();
 builder.Services.AddSingleton<IDatabaseFactory<DbCommand>, ValueDatabaseFactory<DbCommand>>();
 builder.Services.AddTransient<IAuthenticationValidator, AuthenticationValidator>();
@@ -54,7 +56,7 @@ builder.Services.AddTransient<BytesToHex>();
 
 builder.Services.AddSingleton<IDatabase<DbCommand>>(sp => new AdoDatabase(
     sp.GetRequiredService<IDbConnectionFactory>(),
-    sp.GetRequiredService<ILogger>()
+    sp.GetRequiredService<ILoggerFactory>()
 ));
 
 builder.Services.AddTransient<IStorageService>(sp => new StorageService(
