@@ -1,17 +1,18 @@
 ﻿using System.Collections.Frozen;
+using Nestor.Db.Models;
 
 namespace Manis.Helpers;
 
 public static class ManisMigration
 {
-    public static readonly FrozenDictionary<int, string> Migrations;
+    public static readonly FrozenDictionary<string, SqlQuery> Migrations;
 
     static ManisMigration()
     {
-        Migrations = new Dictionary<int, string>
+        Migrations = new Dictionary<string, SqlQuery>
         {
             {
-                3,
+                "0000_00_00_03_01",
                 @"
 CREATE TABLE IF NOT EXISTS Users (
     Id TEXT PRIMARY KEY NOT NULL,
@@ -26,17 +27,17 @@ CREATE TABLE IF NOT EXISTS Users (
 "
             },
             {
-                8,
+                "0000_00_00_03_02",
                 "ALTER TABLE Users ADD COLUMN NormalizeEmail TEXT NOT NULL CHECK(length(NormalizeEmail) <= 255) DEFAULT '';"
             },
             {
-                9,
+                "0000_00_00_03_03",
                 "ALTER TABLE Users ADD COLUMN NormalizeLogin TEXT NOT NULL CHECK(length(NormalizeLogin) <= 255) DEFAULT '';"
             },
-            { 10, "UPDATE Users SET NormalizeEmail = UPPER(Email);" },
-            { 11, "UPDATE Users SET NormalizeLogin = UPPER(Login);" },
-            { 12, "CREATE UNIQUE INDEX idx_users_login ON Users(Login);" },
-            { 13, "CREATE UNIQUE INDEX idx_users_email ON Users(Email);" },
+            { "0000_00_00_03_04", "UPDATE Users SET NormalizeEmail = UPPER(Email);" },
+            { "0000_00_00_03_05", "UPDATE Users SET NormalizeLogin = UPPER(Login);" },
+            { "0000_00_00_03_06", "CREATE UNIQUE INDEX idx_users_login ON Users(Login);" },
+            { "0000_00_00_03_07", "CREATE UNIQUE INDEX idx_users_email ON Users(Email);" },
         }.ToFrozenDictionary();
     }
 }
