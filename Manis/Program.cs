@@ -13,6 +13,7 @@ using Nestor.Db.Helpers;
 using Nestor.Db.Models;
 using Nestor.Db.Services;
 using Nestor.Db.Sqlite.Services;
+using Serilog;
 using Zeus.Helpers;
 
 const string dbFileName = "manis.sqlite";
@@ -36,6 +37,11 @@ foreach (var (_, value) in IdempotenceMigration.Migrations)
 }
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Host.UseSerilog(
+    (context, services, configuration) =>
+        configuration.ReadFrom.Configuration(context.Configuration).ReadFrom.Services(services)
+);
 
 // Add services to the container.
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
