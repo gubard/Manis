@@ -152,5 +152,6 @@ app.MapPost(
     .WithName(RouteHelper.PostName);
 
 app.Services.CreateDbDirectory();
-await app.Services.MigrateDbAsync(CancellationToken.None);
+
+//await app.Services.MigrateDbAsync(CancellationToken.None);
 await app.RunAsync(CancellationToken.None);
